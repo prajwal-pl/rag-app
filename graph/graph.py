@@ -1,7 +1,7 @@
 from .nodes import *
 from langgraph.graph import START, END, StateGraph
 from langgraph.prebuilt import ToolNode
-from main import retrieve_tool
+from tools import retrieve_tool
 from langchain_core.messages import HumanMessage
 
 workflow = StateGraph(MessagesState)
