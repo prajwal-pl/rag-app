@@ -1,13 +1,11 @@
 from langgraph.graph import MessagesState
 from langchain.chat_models import init_chat_model
-from main import retrieve_tool
+from tools import retrieve_tool
 from pydantic import BaseModel, Field
 from langchain_core.messages import HumanMessage
 from prompts import GENERATE_ANSWER_PROMPT, GRADE_PROMPT, REWRITE_PROMPT
 
-response_model = init_chat_model(
-    "openrouter:liquid/lfm-3-1.7b:free", max_tokens=1024
-)
+response_model = init_chat_model("openrouter:liquid/lfm-3-1.7b:free", max_tokens=1024)
 
 
 def generate_query_or_respond(state: MessagesState):
@@ -20,9 +18,7 @@ class GradeDocuments(BaseModel):
     binary_score: str = Field(description="Respond with a 'yes' if relevant, else 'no'")
 
 
-grade_model = init_chat_model(
-    "openrouter:liquid/lfm-3-1.7b:free", max_tokens=1024
-)
+grade_model = init_chat_model("openrouter:liquid/lfm-3-1.7b:free", max_tokens=1024)
 
 
 def grade_documents(state: MessagesState):
@@ -41,7 +37,7 @@ def grade_documents(state: MessagesState):
 def rewrite_question(state: MessagesState):
     question = state["messages"][0].content
 
-    prompt = REWRITE_PROMPT.format(question)
+    prompt = REWRITE_PROMPT.format(question=question)
     response = response_model.invoke([HumanMessage(content=prompt)])
     return {"messages": [HumanMessage(content=response.content)]}
 

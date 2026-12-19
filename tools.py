@@ -1,12 +1,15 @@
 import os
 import requests
 import bs4
+from pypdf import PdfReader
+from uuid import uuid4
 from langchain.chat_models import init_chat_model
 from langchain_core.documents import Document
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 from langchain_core.vectorstores import InMemoryVectorStore
 from langchain.tools import tool
 from langchain_openai import OpenAIEmbeddings
+from langchain_pinecone import PineconeVectorStore, PineconeEmbeddings
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -18,44 +21,49 @@ if not OPENROUTER_API_KEY or not OPENROUTER_API_KEY.strip():
 response_model = init_chat_model("openrouter:liquid/lfm-3-1.7b:free", max_tokens=1024)
 
 
-def load_web_page(url: str, bs_kwargs: dict | None = None) -> list[Document]:
-    response = requests.get(url, timeout=20)
-    response.raise_for_status()
-    soup = bs4.BeautifulSoup(response.text, "html.parser", **(bs_kwargs or {}))
-    return [Document(page_content=soup.get_text(), metadata={"source": url})]
+def index_pdf(file_obj, filename: str):
+    document_id = str(uuid4())
+    reader = PdfReader(file_obj)
 
+    pages = []
+    for page_number, page in enumerate(reader.pages, start=1):
+        text = page.extract_text() or ""
 
-urls = [
-    "https://jalammar.github.io/illustrated-transformer/",
-    "https://lilianweng.github.io/",
-    "https://huggingface.co/blog",
-    "https://huyenchip.com/blog/",
-    "https://www.anthropic.com/engineering",
-    "https://bair.berkeley.edu/blog/",
-    "https://www.anthropic.com/research/building-effective-agents",
-]
+        if text.strip():
+            pages.append(
+                Document(
+                    page_content=text,
+                    metadata={
+                        "document_id": document_id,
+                        "filename": filename,
+                        "page": page_number,
+                    },
+                )
+            )
 
-docs = [load_web_page(url) for url in urls]
+    if not pages:
+        raise ValueError("No valid text found in the PDF. The file may require OCR.")
 
-docs_list = [item for sublist in docs for item in sublist]
+    chunks = text_splitter.split_documents(pages)
+
+    ids = [f"{document_id}: {index}" for index in range(len(chunks))]
+
+    vector_store.add_documents(documents=chunks, ids=ids)
+
+    return {"document_id": document_id, "filename": filename, "chunks": chunks}
+
 
 text_splitter = RecursiveCharacterTextSplitter(chunk_size=500, chunk_overlap=50)
 
-docs_splits = text_splitter.split_documents(docs_list)
+pinecone_embeddings = PineconeEmbeddings(model="multilingual-e5-large")
 
-openrouter_embeddings = OpenAIEmbeddings(
-    model="nvidia/nemotron-3.5-embed-1b:free",
-    api_key=OPENROUTER_API_KEY,
-    base_url="https://openrouter.ai/api/v1",
-    check_embedding_ctx_length=False,
+vector_store = PineconeVectorStore(
+    index_name="rag-vectors", embedding=pinecone_embeddings
 )
 
 
 def _get_retriever():
-    vectorstore = InMemoryVectorStore.from_documents(
-        embedding=openrouter_embeddings, documents=docs_splits
-    )
-    return vectorstore.as_retriever()
+    return vector_store.as_retriever(search_kwargs={"k": 4})
 
 
 @tool
@@ -71,4 +79,6 @@ def retrieve_blog_posts(query: str):
 
 retrieve_tool = retrieve_blog_posts
 
-# print(retrieve_tool.invoke({"query": "how does a transformer work?"}))
+# if __name__ == "__main__":
+#     vector = pinecone_embeddings.embed_query("hello world")
+#     print(len(vector))

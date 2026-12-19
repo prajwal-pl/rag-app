@@ -15,7 +15,7 @@ workflow.add_edge(START, "generate_query_or_respond")
 
 
 def route_on_calls(state: MessagesState):
-    last_message = state["messages"][-1].content
+    last_message = state["messages"][-1]
 
     if getattr(last_message, "tool_calls", None):
         return "tools"
@@ -34,8 +34,8 @@ workflow.add_edge("rewrite_question", "generate_query_or_respond")
 graph = workflow.compile()
 
 
-print(
-    graph.invoke(
-        {"messages": [HumanMessage(content="What is the transformer architecture?")]}
-    )
-)
+# print(
+#     graph.invoke(
+#         {"messages": [HumanMessage(content="What is the transformer architecture?")]}
+#     )
+# )
