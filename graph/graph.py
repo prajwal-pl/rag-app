@@ -34,8 +34,14 @@ workflow.add_edge("rewrite_question", "generate_query_or_respond")
 graph = workflow.compile()
 
 
-# print(
-#     graph.invoke(
-#         {"messages": [HumanMessage(content="What is the transformer architecture?")]}
-#     )
-# )
+message = graph.invoke(
+    {
+        "messages": [
+            HumanMessage(
+                content="how can you use the new knowledge from psycho cybernetics?"
+            )
+        ]
+    }
+)
+
+print(message)
